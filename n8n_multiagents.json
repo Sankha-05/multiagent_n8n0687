@@ -1,0 +1,255 @@
+{
+  "name": "n8n_multiagents",
+  "nodes": [
+    {
+      "parameters": {
+        "url": "https://newsapi.org/v2/everything?q=tesla&from=2025-07-02&sortBy=publishedAt&apiKey=bf80ed0052a44554b33b2f58a26f4269",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "Apple"
+            },
+            {
+              "name": "from",
+              "value": "2025-07-28"
+            },
+            {
+              "name": "sortBy",
+              "value": "popularity"
+            },
+            {
+              "name": "apiKey",
+              "value": "6cba22432ebe49d09ecff0b3d5acb1d9"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        176
+      ],
+      "id": "190638ab-8fdb-4fbc-8df6-c3b2dfcf3ce4",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "let articles = [];\n\nfor (const item of items) {\n  const a = item.json.articles || [item.json];\n  articles = articles.concat(a);\n}\n\n// Limit to first 5 articles\narticles = articles.slice(0, 5);\n\nconst safeText = (text) => \n  text?.replace(/[\\r\\n]+/g, ' ').replace(/\"/g, \"'\") || \"No description.\";\n\nconst promptText = articles.map((a, i) =>\n  `${i + 1}. ${safeText(a.title)}\\n${safeText(a.description || a.content)}`\n).join('\\n\\n');\n\nconst finalPrompt = `You are a friendly AI newsletter writer. Summarize the following AI news in a casual, engaging style for busy tech readers:\\n\\n${promptText}`;\n\n// Return as plain text instead of JSON object\nreturn [\n  {\n    json: {\n      text: finalPrompt // You can name the key \"text\" instead of \"prompt\"\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        736,
+        304
+      ],
+      "id": "53b80331-d931-47a8-b895-be538bdfa936",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "sendTo": "sankhajyotiroysamanta@gmail.com",
+        "subject": "sammerizer",
+        "emailType": "text",
+        "message": "={{ $json.instructions }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1424,
+        288
+      ],
+      "id": "6330950e-81e0-4a30-a81b-bff8d2e00a6c",
+      "name": "Send a message",
+      "webhookId": "3ae57a45-fbc5-4189-a57f-4dff0ebe0f2b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "c4eYqZb5kGd3gjj2",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ebd3a7e1-1c84-4a7f-98e0-29fa47640a96",
+              "name": "prompt",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        976,
+        304
+      ],
+      "id": "386c280e-7590-4c1c-be6d-b88c8de7b114",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "resource": "assistant",
+        "operation": "create",
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "name": "Summerizer",
+        "description": "AI news teller",
+        "instructions": "={{ $json.prompt }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        1200,
+        304
+      ],
+      "id": "4f8145d0-b191-4bb9-a552-e15742bb7ba6",
+      "name": "Create an assistant",
+      "credentials": {
+        "openAiApi": {
+          "id": "kcIn9FHcmOc6PmEC",
+          "name": "OpenAi account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "maxItems": 20
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        496,
+        320
+      ],
+      "id": "47fa5c25-525a-4904-8421-6c9298bf2130",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.rssFeedReadTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d305f179-1ab2-4134-81a1-213f9b0c5210",
+      "name": "RSS Feed Trigger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Create an assistant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an assistant": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Feed Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "0f8a3dfb-fe9a-4a6e-98c8-e558e791ea57",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a90c933a10b96e423e12b7c6f310024b5526da8ce55d7a410578bbb52cb094e5"
+  },
+  "id": "utHs2Oe8YaIiLY0n",
+  "tags": [
+    {
+      "createdAt": "2025-08-02T12:36:26.552Z",
+      "updatedAt": "2025-08-02T12:36:26.552Z",
+      "id": "dxHvpa696EdxxGCk",
+      "name": "agent"
+    }
+  ]
+}
